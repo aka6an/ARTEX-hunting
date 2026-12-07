@@ -1,0 +1,34 @@
+indicator,type,confidence,context,first_relevant,last_relevant,source,use
+144.172.64.99,ipv4,high,Storm-0940 password spray (151000+ failures; 327 accounts; 8 orgs) then ConnectWise app sign-ins and Graph,2026-10-10,,Microsoft 2026-10-21,historical hunt pivot; vet before blocking
+144.172.64.128,ipv4,high,Storm-0940 sign-ins and Graph API activity in ConnectWise customer tenants,2026-10-10,,Microsoft 2026-10-21,historical hunt pivot; vet before blocking
+144.172.64.60,ipv4,high,Storm-0940 sign-ins and Graph API activity in ConnectWise customer tenants,2026-10-10,,Microsoft 2026-10-21,historical hunt pivot; vet before blocking
+187.15.88.186,ipv4,low,VPN exit used for Graph via compromised ConnectWise apps; meaningful only with those apps,2026-10-15,2026-10-16,Microsoft 2026-10-21,context only inside window
+187.15.90.217,ipv4,low,VPN exit used for Graph via compromised ConnectWise apps; meaningful only with those apps,2026-10-15,2026-10-16,Microsoft 2026-10-21,context only inside window
+187.15.89.186,ipv4,low,VPN exit used for Graph via compromised ConnectWise apps; meaningful only with those apps,2026-10-15,2026-10-16,Microsoft 2026-10-21,context only inside window
+199.19.95.66,ipv4,high,Storm-3358 WISP C2 node,2026-11-02,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+199.19.95.67,ipv4,high,Storm-3358 WISP C2 node,2026-11-02,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+199.19.95.68,ipv4,high,Storm-3358 WISP C2 node,2026-11-02,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+91.92.240.238,ipv4,high,Storm-3358 ARTEX server,2026-11-04,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+85.11.168.45,ipv4,high,Storm-3358 ARTEX server,2026-11-04,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+178.16.54.129,ipv4,high,Storm-3358 ARTEX server (Microsoft's sample Sentinel query mistypes it as 178.15.54.129),2026-10-19,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+31.77.229.35,ipv4,high,Storm-3358 ARTEX server,2026-10-28,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+85.11.167.52,ipv4,high,Storm-3358 C2 server,2026-11-04,,Microsoft 2026-11-06; FBI FLASH-20261113-001,hunt and vet
+38.244.50.120,ipv4,medium,ARTEX host and open directory (South Korea financial campaign),,,CrowdStrike via FBI FLASH-20261113-001,hunt and vet
+506e08f9-6e9a-4da4-942b-a099a03644ae,app_id,exposure,ConnectWise Cloud Backup - presence means exposure not compromise,,,Microsoft 2026-10-21,inventory (1D) and pivot (1C)
+24205314-2b89-4e07-a2a4-579e898a5640,app_id,exposure,ConnectWise - MS Teams - presence means exposure not compromise,,,Microsoft 2026-10-21,inventory (1D) and pivot (1C)
+0de14c77-b9b0-4137-9360-34878a929827,app_id,exposure,ConnectWise - MS Graph - presence means exposure not compromise,,,Microsoft 2026-10-21,inventory (1D) and pivot (1C)
+artex-enrich/*,user_agent,high,ARTEX asset-enrichment probe (title grab; no redirects); seen from a renamed build - public code sends Go-http-client/1.1,,,Microsoft 2026-11-25; ThreatDefence,hunt (1A)
+norma/*,user_agent,medium,Hard-coded in the web-fetch library ARTEX uses (norma/0.4); other tools on the same library send it too,,,Microsoft 2026-11-25; ThreatDefence source review,hunt (1A 3A)
+artex-pentest/1.0,user_agent,high,Agent-chosen at run time in real intrusions; not in source code,,,ThreatDefence citing Datadog,hunt (1A)
+spa-api-recon,user_agent,high,Mozilla/5.0 (spa-api-recon) from the API-recon skill shipped with ARTEX,,,ThreatDefence source review,hunt (1A 3A)
+scopeweaver,user_agent,high,Renamed ARTEX build,,,ThreatDefence citing ExtraHop,hunt (1A)
+azure-toolkit/1.0,user_agent,medium,Seen in ConnectWise sign-ins and Graph activity,,,Microsoft 2026-10-21,hunt (1A) with other evidence
+/zzz-nonexistent-xyz123,url_path,high,Canary not-found probe before guessing rounds,,,ThreatDefence citing Wiz,hunt (3A) detection (D2)
+eyJhbGciOiJub25lIn0,string,high,Unsigned JWT prefix ({"alg":"none"}) sent to SSO routes,,,ThreatDefence citing Wiz,hunt (3A) detection (D2)
+notvalidb64,string,high,Malformed OAuth callback state value,,,ThreatDefence,hunt (3A) detection (D2)
+C:\ProgramData\artx5v\,path,high,Agent working folder in VAPOR PANDA intrusions,,,CrowdStrike 2026-10-29,hunt (6E)
+artex-probe-<5 digits>,file_name,high,Numbered probe files created by agents,,,ThreatDefence citing Google,hunt (6E)
+graphics-hook-filter64.dll,file_name,medium,BLOODALCHEMY loader side-loaded by renamed GameHook binary (VAPOR PANDA),,,CrowdStrike 2026-10-29,hunt (6E)
+webhook.site,domain,context,Legitimate service used to deliver scripts and return command output,,,Microsoft 2026-11-25,hunt (6D) as context
+api.db-ip.com,domain,context,Geolocation lookups of the victim,,,FBI FLASH-20261113-001,hunt (6D) as context
+Behavior:Win64/ArtexAI,av_detection,high,The only ARTEX-named detection in Microsoft's detection list,,,Microsoft 2026-11-25,hunt (7B)

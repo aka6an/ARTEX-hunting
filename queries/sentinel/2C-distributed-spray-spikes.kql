@@ -1,0 +1,24 @@
+// ARTEX hunt 2C: Tenant-wide failure spikes regardless of source IP (distributed spray)
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : SigninLogs, AADNonInteractiveUserSignInLogs
+// ATT&CK   : T1110.003 (Brute Force: Password Spraying)
+// Basis    : Judgment. Complements 2A, which groups by source IP and misses a spray spread across many
+//            addresses (ThreatDefence: "When an address is blocked, a new one appears within minutes").
+// Origin   : repo C 2C.
+// Tuning   : 50 distinct users failing in one minute is a starting point. Raise it for large tenants.
+// Docs     : docs/runbook.md#step-2
+let lookback = ago(14d);
+let minUsersPerMinute = 50;
+let failCodes = dynamic(["50126", "50053", "50034", "50057"]);
+union isfuzzy=true
+    (SigninLogs
+     | where TimeGenerated >= lookback and ResultType in (failCodes)
+     | project TimeGenerated, IPAddress, UserPrincipalName = tolower(UserPrincipalName), UserAgent),
+    (AADNonInteractiveUserSignInLogs
+     | where TimeGenerated >= lookback and ResultType in (failCodes)
+     | project TimeGenerated, IPAddress, UserPrincipalName = tolower(UserPrincipalName), UserAgent)
+| summarize Failures = count(), Users = dcount(UserPrincipalName), SourceIPs = dcount(IPAddress),
+            TopUserAgents = make_set(UserAgent, 5), SampleIPs = make_set(IPAddress, 20)
+          by Minute = bin(TimeGenerated, 1m)
+| where Users >= minUsersPerMinute
+| order by Failures desc

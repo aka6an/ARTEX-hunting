@@ -1,0 +1,22 @@
+// ARTEX hunt 4G: All OAuth consent, delegated grant and app role grant events, including GUID-only records
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AuditLogs
+// ATT&CK   : T1098.003 (Additional Cloud Roles), T1528 (Steal Application Access Token)
+// Basis    : Reported. Microsoft (21 Oct 2026) asks defenders to review "app-role assignments and consent grants"
+//            after the ConnectWise compromise.
+// Origin   : repo B hunt 11. Broad review query, deliberately not filtered on permission display names: some
+//            audit records carry only permission GUIDs.
+// Notes    : Resolve permission IDs against the resource service principal's appRoles and
+//            oauth2PermissionScopes. Prioritise directory write, role management, mail and files.
+// Docs     : docs/runbook.md#step-4
+let lookback = ago(30d);
+AuditLogs
+| where TimeGenerated >= lookback and Result =~ "success"
+| where OperationName has "consent" or OperationName has "app role assignment" or OperationName has "permission grant"
+| extend ActorSpId = tostring(InitiatedBy.app.servicePrincipalId), ActorApp = tostring(InitiatedBy.app.displayName),
+         ActorUser = tostring(InitiatedBy.user.userPrincipalName),
+         ActorIP = coalesce(tostring(InitiatedBy.user.ipAddress), tostring(InitiatedBy.app.ipAddress)),
+         Targets = tostring(TargetResources)
+| extend SelfGrant = isnotempty(ActorSpId) and Targets contains ActorSpId
+| project TimeGenerated, OperationName, SelfGrant, ActorUser, ActorApp, ActorSpId, ActorIP, Targets, CorrelationId
+| order by SelfGrant desc, TimeGenerated desc

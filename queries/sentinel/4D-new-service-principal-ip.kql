@@ -1,0 +1,23 @@
+// ARTEX hunt 4D: A service principal signing in successfully from an address it has not used in 30 days
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AADServicePrincipalSignInLogs
+// ATT&CK   : T1078.004 (Valid Accounts: Cloud Accounts)
+// Basis    : Reported pattern. Microsoft (21 Oct 2026): "Investigate unfamiliar sources and activity outside
+//            expected vendor infrastructure; do not limit review to the published IPs."
+// Origin   : repo B hunt 08.
+// Notes    : Needs 30 days of history. New apps and vendor network changes match naturally. Prioritise apps
+//            with high-privilege permissions (OAuthAppInfo.PrivilegeLevel in Defender XDR).
+// Docs     : docs/runbook.md#step-4
+let baselineDays = 30d;
+let recent = 1d;
+let events = AADServicePrincipalSignInLogs
+    | where TimeGenerated >= ago(baselineDays) and ResultType in ("0", "Success")
+    | where isnotempty(IPAddress) and isnotempty(ServicePrincipalId);
+let baseline = events | where TimeGenerated < ago(recent) | distinct ServicePrincipalId, IPAddress;
+events
+| where TimeGenerated >= ago(recent)
+| join kind=leftanti baseline on ServicePrincipalId, IPAddress
+| summarize SignIns = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+            Resources = make_set(ResourceDisplayName, 10), UserAgents = make_set(UserAgent, 5)
+          by ServicePrincipalId, ServicePrincipalName, AppId, IPAddress
+| order by SignIns desc

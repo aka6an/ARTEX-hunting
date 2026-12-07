@@ -1,0 +1,33 @@
+// ARTEX hunt 4F: Sign-in, Graph discovery or change, and directory change by the same principal and IP in 30 minutes
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AADServicePrincipalSignInLogs, MicrosoftGraphActivityLogs, AuditLogs
+// ATT&CK   : T1078.004, T1087.004, T1098.001, T1098.003
+// Basis    : Reported pattern. Microsoft (25 Nov 2026): after a compromise ARTEX dispatches agents to the next stage
+//            "at machine speed"; Microsoft (21 Oct 2026) recommends examining service principal sign-ins alongside
+//            Graph activity and directory changes. Stage thresholds are Judgment.
+// Origin   : repo B hunt 30 (same actor AND IP, to avoid joining unrelated principals behind one NAT).
+// Notes    : Fixed 30-minute bins and IP changes reduce recall. Audit rows only carry an IP for some operations.
+// Docs     : docs/runbook.md#step-4
+let lookback = ago(7d);
+let auth = AADServicePrincipalSignInLogs
+    | where TimeGenerated >= lookback
+    | project TimeGenerated, IPAddress, Actor = ServicePrincipalId,
+              Stage = iff(ResultType in ("0", "Success"), "AuthSuccess", "AuthFailure");
+let graph = MicrosoftGraphActivityLogs
+    | where TimeGenerated >= lookback and ResponseStatusCode between (200 .. 299)
+    | where RequestUri has_any ("applications", "servicePrincipals", "roleManagement", "directoryRoles", "oauth2PermissionGrants")
+    | project TimeGenerated, IPAddress, Actor = ServicePrincipalId, Stage = iff(RequestMethod =~ "GET", "Discovery", "Modification");
+let audit = AuditLogs
+    | where TimeGenerated >= lookback and Result =~ "success"
+    | where OperationName =~ "Add service principal credentials" or OperationName has "Certificates and secrets management"
+         or OperationName startswith "Add member to role" or OperationName =~ "Add app role assignment to service principal"
+    | project TimeGenerated, IPAddress = tostring(InitiatedBy.app.ipAddress), Actor = tostring(InitiatedBy.app.servicePrincipalId),
+              Stage = "AuditChange";
+union auth, graph, audit
+| where isnotempty(IPAddress) and isnotempty(Actor)
+| summarize Events = count(), Stages = make_set(Stage, 10), StageCount = dcount(Stage),
+            FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+          by IPAddress, Actor, Window = bin(TimeGenerated, 30m)
+| where StageCount >= 3 and set_has_element(Stages, "AuthSuccess")
+    and (set_has_element(Stages, "Modification") or set_has_element(Stages, "AuditChange"))
+| order by StageCount desc

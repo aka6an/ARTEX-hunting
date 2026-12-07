@@ -1,0 +1,52 @@
+// ARTEX hunt 1A: ARTEX user agents across sign-in, Graph and web logs
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : SigninLogs, AADNonInteractiveUserSignInLogs, AADServicePrincipalSignInLogs,
+//            MicrosoftGraphActivityLogs, W3CIISLog, AppServiceHTTPLogs, AGWAccessLogs
+// ATT&CK   : T1595 (Active Scanning), T1078.004 (Valid Accounts: Cloud Accounts)
+// Basis    : Reported. artex-enrich/* and norma/* are Microsoft's two ARTEX-specific strings (25 Nov 2026).
+//            artex-*, scopeweaver, spa-api-recon, ReconProbe and azure-toolkit come from ThreatDefence and
+//            Microsoft's ConnectWise IOCs (azure-toolkit/1.0). norma/0.4 is hard-coded in the web-fetch library,
+//            so other tools built on that library also send it.
+// Origin   : repo C 1A. Confidence tiers kept; Go-http-client/1.1 deliberately excluded (generic Go default).
+// Notes    : A clean result clears nothing: Microsoft states operators vary user agents and source IPs.
+//            Retrospective sweep from 1 August 2026 (FBI dates malicious use to at least August). Narrow the
+//            window if it times out.
+// Docs     : docs/runbook.md#step-1
+let lookback = datetime(2026-08-01);
+let uaAny  = @"(?i)(artex|scopeweaver|spa-api-recon|^norma/|reconprobe/|azure-toolkit/)";
+let uaHigh = @"(?i)(artex|scopeweaver|spa-api-recon)";
+union isfuzzy=true
+  (SigninLogs
+   | where TimeGenerated >= lookback and UserAgent matches regex uaAny
+   | project TimeGenerated, Source = "SigninLogs", IP = IPAddress, UA = UserAgent,
+             Target = UserPrincipalName, Detail = strcat("result=", ResultType, " app=", AppDisplayName)),
+  (AADNonInteractiveUserSignInLogs
+   | where TimeGenerated >= lookback and UserAgent matches regex uaAny
+   | project TimeGenerated, Source = "NonInteractiveSignIn", IP = IPAddress, UA = UserAgent,
+             Target = UserPrincipalName, Detail = strcat("result=", ResultType, " app=", AppDisplayName)),
+  (AADServicePrincipalSignInLogs
+   | where TimeGenerated >= lookback and UserAgent matches regex uaAny
+   | project TimeGenerated, Source = "ServicePrincipalSignIn", IP = IPAddress, UA = UserAgent,
+             Target = ServicePrincipalName, Detail = strcat("result=", ResultType, " resource=", ResourceDisplayName)),
+  (MicrosoftGraphActivityLogs
+   | where TimeGenerated >= lookback and UserAgent matches regex uaAny
+   | project TimeGenerated, Source = "GraphActivity", IP = IPAddress, UA = UserAgent,
+             Target = coalesce(UserId, ServicePrincipalId),
+             Detail = strcat(RequestMethod, " ", RequestUri, " -> ", ResponseStatusCode)),
+  (W3CIISLog
+   | where TimeGenerated >= lookback and csUserAgent matches regex uaAny
+   | project TimeGenerated, Source = "IIS", IP = cIP, UA = csUserAgent, Target = sSiteName,
+             Detail = strcat(csMethod, " ", csUriStem, " -> ", scStatus)),
+  (AppServiceHTTPLogs
+   | where TimeGenerated >= lookback and UserAgent matches regex uaAny
+   | project TimeGenerated, Source = "AppService", IP = CIp, UA = UserAgent, Target = CsHost,
+             Detail = strcat(CsMethod, " ", CsUriStem, " -> ", ScStatus)),
+  (AGWAccessLogs
+   | where TimeGenerated >= lookback and UserAgent matches regex uaAny
+   | project TimeGenerated, Source = "AppGateway", IP = ClientIp, UA = UserAgent, Target = Host,
+             Detail = strcat(HttpMethod, " ", RequestUri, " -> ", HttpStatus))
+| extend Confidence = iff(UA matches regex uaHigh, "High", "Needs context")
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Events = count(),
+            Targets = make_set(Target, 20), Sample = take_any(Detail)
+          by Confidence, Source, IP, UA
+| order by Confidence asc, Events desc

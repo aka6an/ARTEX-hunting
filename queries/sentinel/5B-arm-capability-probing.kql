@@ -1,0 +1,22 @@
+// ARTEX hunt 5B: Azure Resource Manager capability probing (deployment validation sweeps, failure bursts)
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AzureActivity
+// ATT&CK   : T1580 (Cloud Infrastructure Discovery), T1526 (Cloud Service Discovery)
+// Basis    : Reported. The FBI FLASH (13 Nov 2026) lists "ARM deployment validation dry-runs" and sub-second
+//            capability checks; ThreatDefence saw a deployments/validate sweep across 11 resource types in 8 s.
+// Judgment : 5 validations a minute, or 8+ distinct failed operations a minute.
+// Origin   : repo C 5B.
+// Notes    : Validations are counted by CorrelationId because the activity log writes several rows per operation.
+//            CI/CD pipelines that run what-if or validate will match. Allow-list their callers.
+// Docs     : docs/runbook.md#step-5
+let lookback = ago(14d);
+let minValidations = 5;
+let minFailedOperations = 8;
+AzureActivity
+| where TimeGenerated >= lookback
+| summarize Validations = dcountif(CorrelationId, OperationNameValue has "deployments/validate"),
+            FailedOperations = dcountif(OperationNameValue, ActivityStatusValue in~ ("Failure", "Failed")),
+            Operations = make_set(OperationNameValue, 30), Subscriptions = make_set(SubscriptionId, 10)
+          by Caller, CallerIpAddress, Minute = bin(TimeGenerated, 1m)
+| where Validations >= minValidations or FailedOperations >= minFailedOperations
+| order by Minute asc

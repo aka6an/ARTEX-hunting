@@ -1,0 +1,54 @@
+// ARTEX hunt 3A: ARTEX request markers and page-reader behaviour in web logs
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : W3CIISLog, AppServiceHTTPLogs, AGWAccessLogs
+// ATT&CK   : T1594 (Search Victim-Owned Websites), T1595.003 (Wordlist Scanning), T1190 (Exploit Public-Facing App)
+// Basis    : Reported. Canary 404 path, unsigned JWT prefix (alg none), malformed OAuth callback and harvest
+//            paths from ThreatDefence/Wiz. Microsoft (25 Nov 2026) confirms ARTEX retrieves JavaScript bundles,
+//            source maps, runtime config and API docs. The norma page reader refuses .js, .css, image and font
+//            URLs (ThreatDefence source-code review), so a norma/* client that never fetches an asset is a
+//            strong page-reader signal.
+// Origin   : repo C 3A, plus repo A hunt 01's "zero static asset" norma pattern (re-implemented).
+// Notes    : High-confidence markers stand alone. Harvest markers are common scanner behaviour, so they count
+//            only when two different markers hit the same site from one client.
+// Limit    : Headers and bodies are not in these logs. The unsigned JWT is seen only if it travels in the URL.
+// Variant  : AzureDiagnostics-mode gateways -> snippets/appgw-azurediagnostics-leg.kql, snippets/frontdoor-azurediagnostics-leg.kql
+// Docs     : docs/runbook.md#step-3
+let lookback = ago(14d);
+let uaHigh = @"(?i)(artex|scopeweaver|spa-api-recon)";
+let staticAsset = @"(?i)\.(js|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|map)$";
+let web = union isfuzzy=true
+    (W3CIISLog
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, ClientIP = cIP, UA = csUserAgent, Path = csUriStem, Query = csUriQuery,
+               Status = toint(scStatus), Site = sSiteName),
+    (AppServiceHTTPLogs
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, ClientIP = CIp, UA = UserAgent, Path = CsUriStem, Query = CsUriQuery,
+               Status = toint(ScStatus), Site = CsHost),
+    (AGWAccessLogs
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, ClientIP = ClientIp, UA = UserAgent, Path = RequestUri, Query = RequestQuery,
+               Status = toint(HttpStatus), Site = Host);
+web
+| extend Marker = case(
+    UA matches regex uaHigh, "ARTEX user agent",
+    Path contains "zzz-nonexistent" or Path contains "zzz_nonexistent", "Canary 404 path",
+    Query contains "notvalidb64", "Malformed OAuth callback probe",
+    Query contains "eyJhbGciOiJub25lIn0" or Path contains "eyJhbGciOiJub25lIn0", "Unsigned JWT (alg none)",
+    Path endswith ".js.map", "Source map harvest",
+    Path in~ ("/assets/config.json", "/env.js") or Path startswith "/swagger" or Path endswith "openapi.json",
+        "Config or API doc harvest",
+    ""),
+    IsNorma = UA startswith "norma/",
+    IsAsset = Path matches regex staticAsset
+| summarize Hits = countif(isnotempty(Marker)), DistinctMarkers = dcountif(Marker, isnotempty(Marker)),
+            Markers = make_set_if(Marker, isnotempty(Marker)),
+            HighConfidence = countif(Marker in ("ARTEX user agent", "Canary 404 path",
+                                                "Malformed OAuth callback probe", "Unsigned JWT (alg none)")),
+            NormaRequests = countif(IsNorma), NormaAssetRequests = countif(IsNorma and IsAsset),
+            FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+            UserAgents = make_set(UA, 5), SamplePaths = make_set_if(Path, isnotempty(Marker) or IsNorma, 10)
+          by ClientIP, Site
+| extend NormaPageReader = NormaRequests >= 5 and NormaAssetRequests == 0
+| where HighConfidence > 0 or DistinctMarkers >= 2 or NormaPageReader
+| order by HighConfidence desc, DistinctMarkers desc, Hits desc

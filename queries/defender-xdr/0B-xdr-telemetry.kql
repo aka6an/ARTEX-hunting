@@ -1,0 +1,18 @@
+// ARTEX hunt 0B: Which Defender XDR tables the hunts need returned data in the last 24 hours
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : DeviceProcessEvents, DeviceNetworkEvents, DeviceFileEvents, DeviceEvents, DeviceInfo, AlertInfo,
+//            AlertEvidence, EntraIdSpnSignInEvents, OAuthAppInfo, GraphAPIAuditEvents, CloudKeyVaultEvents
+// ATT&CK   : none (prerequisite)
+// Basis    : Reported. Microsoft: the endpoint hunts "require Microsoft Defender for Endpoint on the Windows and
+//            Linux servers that host internet-facing applications"; EntraIdSpnSignInEvents requires Entra ID P2.
+// Origin   : repo B hunt 02, table list aligned to the hunts in this repository.
+// Notes    : union isfuzzy skips tables you are not licensed for; a missing row = a missing table. Run
+//            `DeviceInfo | summarize arg_max(Timestamp, OnboardingStatus) by DeviceName` to find web servers
+//            without the sensor.
+// Docs     : docs/runbook.md#step-0
+union isfuzzy=true withsource = SourceTable
+    DeviceProcessEvents, DeviceNetworkEvents, DeviceFileEvents, DeviceEvents, DeviceInfo, AlertInfo, AlertEvidence,
+    EntraIdSpnSignInEvents, OAuthAppInfo, GraphAPIAuditEvents, CloudKeyVaultEvents
+| where Timestamp >= ago(24h)
+| summarize Events = count(), FirstEvent = min(Timestamp), LastEvent = max(Timestamp) by SourceTable
+| order by Events desc

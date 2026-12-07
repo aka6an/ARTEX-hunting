@@ -1,0 +1,30 @@
+// ARTEX hunt 4A: One IP trying several service principals in an hour, or sending ARTEX user agents
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AADServicePrincipalSignInLogs
+// ATT&CK   : T1110 (Brute Force), T1078.004 (Valid Accounts: Cloud Accounts)
+// Basis    : Reported. Microsoft's hunt (25 Nov 2026): 3+ service principals from one IP in an hour with failures
+//            and a success, or the artex/norma user agents. 7000215 (invalid client secret) and 7000222
+//            (expired client secret) show attempts with a credential for the application.
+// Origin   : repo C 4A, with Microsoft's user-agent clause added and repo B's normalisation of ResultType.
+// Notes    : HIGH = a credential worked after failures from the same address. Treat it as compromised.
+//            Shared egress addresses used by your own automation appear as Medium; allow-list them.
+// Variant  : Defender XDR -> queries/defender-xdr/4A-xdr-service-principal-sweep.kql
+// Docs     : docs/runbook.md#step-4
+let lookback = ago(14d);
+let minServicePrincipals = 3;
+AADServicePrincipalSignInLogs
+| where TimeGenerated >= lookback
+| extend IsSuccess = ResultType in ("0", "Success")
+| summarize ServicePrincipals = dcount(ServicePrincipalId), SucceededFor = dcountif(ServicePrincipalId, IsSuccess),
+            Failures = countif(not(IsSuccess)), SecretErrors = countif(ResultType in ("7000215", "7000222")),
+            ArtexUserAgent = countif(UserAgent has_any ("artex", "norma")),
+            Names = make_set(ServicePrincipalName, 20), SucceededAs = make_set_if(ServicePrincipalName, IsSuccess, 20),
+            CredentialKeyIds = make_set_if(ServicePrincipalCredentialKeyId, IsSuccess, 20),
+            Resources = make_set(ResourceDisplayName, 10), UserAgents = make_set(UserAgent, 5),
+            FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+          by IPAddress, Hour = bin(TimeGenerated, 1h)
+| where (ServicePrincipals >= minServicePrincipals and Failures > 0) or ArtexUserAgent > 0
+| extend Priority = case(ArtexUserAgent > 0, "HIGH - ARTEX user agent",
+                         SucceededFor > 0, "HIGH - a credential worked after failures",
+                         "Medium - attempts only")
+| order by Priority asc, Failures desc

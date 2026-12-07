@@ -1,0 +1,28 @@
+// ARTEX hunt 6G: Shell started by a web process that then connects to a public address within 30 minutes
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : DeviceProcessEvents, DeviceNetworkEvents
+// ATT&CK   : T1505.003 (Web Shell), T1105 (Ingress Tool Transfer), T1071.001 (Web Protocols)
+// Basis    : Reported pattern. Microsoft (6 Nov and 25 Nov 2026): ARTEX agents used netcat and curl to download
+//            RATs (WISP, vshell, AdaptixC2) and reverse shells to return output.
+// Origin   : repo B hunt 23 (process instance joined on DeviceId + ProcessId + ProcessCreationTime).
+// Notes    : Only the shell's own connections match; grandchildren need a second hop.
+// Docs     : docs/runbook.md#step-6
+let lookback = 7d;
+let webProcs = dynamic(["w3wp.exe", "httpd", "apache2", "nginx", "lighttpd", "java", "node", "php-cgi.exe"]);
+let shells = dynamic(["cmd.exe", "powershell.exe", "pwsh.exe", "pwsh", "bash", "sh", "dash", "zsh", "curl", "curl.exe",
+                      "wget", "nc", "ncat", "python", "python3", "perl"]);
+let executions = DeviceProcessEvents
+    | where Timestamp >= ago(lookback)
+    | where InitiatingProcessFileName in~ (webProcs) or InitiatingProcessFileName startswith "php"
+    | where FileName in~ (shells)
+    | project ExecutionTime = Timestamp, DeviceId, DeviceName, ProcessId, ProcessCreationTime, FileName, ProcessCommandLine;
+executions
+| join kind=inner (
+    DeviceNetworkEvents
+    | where Timestamp >= ago(lookback) and RemoteIPType =~ "Public"
+    | project ConnectionTime = Timestamp, DeviceId, ProcessId = InitiatingProcessId,
+              ProcessCreationTime = InitiatingProcessCreationTime, RemoteIP, RemotePort, RemoteUrl, ActionType
+  ) on DeviceId, ProcessId, ProcessCreationTime
+| where ConnectionTime between (ExecutionTime .. ExecutionTime + 30m)
+| project ExecutionTime, ConnectionTime, DeviceId, DeviceName, FileName, ProcessCommandLine, RemoteIP, RemotePort, RemoteUrl, ActionType
+| order by ConnectionTime desc

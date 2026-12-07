@@ -1,0 +1,17 @@
+// ARTEX hunt 7B: The ARTEX-specific Defender Antivirus behaviour detection
+// Platform : Microsoft Defender XDR advanced hunting (Sentinel: replace Timestamp with TimeGenerated)
+// Tables   : DeviceEvents
+// ATT&CK   : T1059 (Command and Scripting Interpreter)
+// Basis    : Reported. Microsoft lists Behavior:Win64/ArtexAI - the only ARTEX-named detection in its list.
+// Origin   : repo C 7B.
+// Notes    : AdditionalFields holds the threat name. parse_json() is a no-op if the column is already dynamic.
+//            ActionType values beginning "Antivirus" are documented in the portal's schema reference only.
+// Docs     : docs/runbook.md#step-7
+let lookback = 30d;
+DeviceEvents
+| where Timestamp > ago(lookback)
+| where ActionType startswith "Antivirus"
+| extend ThreatName = tostring(parse_json(AdditionalFields).ThreatName)
+| where ThreatName has "ArtexAI"
+| project Timestamp, DeviceName, ActionType, ThreatName, FileName, FolderPath, InitiatingProcessFileName, InitiatingProcessCommandLine
+| order by Timestamp asc

@@ -1,0 +1,20 @@
+// ARTEX hunt 3D: One client triggering many different WAF rules in five minutes
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AGWFirewallLogs
+// ATT&CK   : T1595.002 (Vulnerability Scanning), T1190 (Exploit Public-Facing Application)
+// Basis    : Judgment threshold. Microsoft (25 Nov 2026) recommends WAF logs for hunting and prevention mode;
+//            ARTEX "retries variations on the same technique" at machine speed.
+// Origin   : repo B hunt 17.
+// Notes    : WAF matches are attempts, not compromise; one request can trigger several rules. Join on
+//            TransactionId to AGWAccessLogs to see what reached the backend.
+// Docs     : docs/runbook.md#step-3
+let lookback = ago(7d);
+let minEvents = 25;
+let minRules = 5;
+AGWFirewallLogs
+| where TimeGenerated >= lookback and isnotempty(ClientIp)
+| summarize Events = count(), Rules = dcount(RuleId), Paths = dcount(RequestUri), Actions = make_set(Action, 10),
+            RuleIDs = make_set(RuleId, 30), Transactions = dcount(TransactionId)
+          by ClientIp, Hostname, _ResourceId, Window = bin(TimeGenerated, 5m)
+| where Events >= minEvents and Rules >= minRules
+| order by Rules desc

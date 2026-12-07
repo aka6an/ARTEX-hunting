@@ -1,0 +1,19 @@
+// ARTEX hunt 5C: Sensitive Azure control-plane actions (role writes, key listing, run command)
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AzureActivity
+// ATT&CK   : T1098.003 (Additional Cloud Roles), T1552 (Unsecured Credentials), T1651 (Cloud Administration Command)
+// Basis    : Reported. Microsoft (25 Nov 2026): AI agents "used a compromised OAuth application to run scripts on
+//            Azure virtual machines" and ran commands through Kudu; Defender for Resource Manager alerts include
+//            "Suspicious Azure role assignment detected".
+// Origin   : repo B hunt 25. Review query - expect administrative noise.
+// Docs     : docs/runbook.md#step-5
+let lookback = ago(30d);
+AzureActivity
+| where TimeGenerated >= lookback
+| where OperationNameValue endswith "/roleAssignments/write" or OperationNameValue endswith "/roleDefinitions/write"
+     or OperationNameValue endswith "/listKeys/action" or OperationNameValue endswith "/listCredentials/action"
+     or OperationNameValue endswith "/listSecrets/action" or OperationNameValue endswith "/runCommand/action"
+     or OperationNameValue endswith "/publishxml/action"
+| project TimeGenerated, Caller, CallerIpAddress, OperationNameValue, ActivityStatusValue, SubscriptionId, ResourceGroup,
+          _ResourceId, CorrelationId
+| order by TimeGenerated desc

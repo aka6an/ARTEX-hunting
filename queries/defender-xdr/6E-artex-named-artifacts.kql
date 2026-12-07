@@ -1,0 +1,30 @@
+// ARTEX hunt 6E: ARTEX-named files, folders, command markers and accounts
+// Platform : Microsoft Defender XDR advanced hunting (Sentinel: replace Timestamp with TimeGenerated)
+// Tables   : DeviceFileEvents, DeviceProcessEvents, DeviceEvents
+// ATT&CK   : T1136.001 (Create Account: Local Account), T1036 (Masquerading), T1574.001 (DLL side-loading)
+// Basis    : Reported. CrowdStrike (VAPOR PANDA): artx/artex command lines, art18- comments, C:\ProgramData\artx5v\;
+//            Google: artex-probe-<5 digits> files and ArtexProbe accounts; CrowdStrike: BLOODALCHEMY side-loading
+//            through graphics-hook-filter64.dll and graphics-hook_config.bin. ThreatDefence notes these names were
+//            chosen by agents at run time and are not in the ARTEX source, so the next run may differ.
+// Origin   : repo C 6E.
+// Notes    : The bare word "artex" is deliberately not matched (Artex Risk Solutions is a real company).
+//            The graphics-hook names give benign hits on workstations with screen-capture software.
+// Docs     : docs/runbook.md#step-6
+let lookback = 30d;
+let markerRegex = @"(?i)(ARTEX_WRITE_PROBE|ARTX_PERSIST_OK|artex_control_marker|ArtexProbe|artex-probe-\d|artx5v|\bart18-|ARTX-AGENT|X-ARTX-KEY)";
+union
+    (DeviceFileEvents
+     | where Timestamp > ago(lookback)
+     | where FileName matches regex @"(?i)^artex-probe-\d{5}" or FolderPath contains "artx5v"
+          or FileName in~ ("graphics-hook-filter64.dll", "graphics-hook_config.bin", "cl1217.jsp", "f1219a.jsp", "z1219.jsp")
+     | project Timestamp, DeviceId, DeviceName, Evidence = "File", Detail = FolderPath, Process = InitiatingProcessFileName,
+               CommandLine = InitiatingProcessCommandLine),
+    (DeviceProcessEvents
+     | where Timestamp > ago(lookback) and ProcessCommandLine matches regex markerRegex
+     | project Timestamp, DeviceId, DeviceName, Evidence = "Command line", Detail = ProcessCommandLine, Process = FileName,
+               CommandLine = InitiatingProcessCommandLine),
+    (DeviceEvents
+     | where Timestamp > ago(lookback) and ActionType == "UserAccountCreated" and AccountName contains "ArtexProbe"
+     | project Timestamp, DeviceId, DeviceName, Evidence = "Account created", Detail = AccountName,
+               Process = InitiatingProcessFileName, CommandLine = InitiatingProcessCommandLine)
+| order by Timestamp asc

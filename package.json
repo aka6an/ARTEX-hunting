@@ -1,0 +1,11 @@
+{
+  "name": "artex-hunting-consolidated",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Optional authoritative KQL validation with Microsoft's Kusto.Language parser. The Python checks in tools/ need no packages.",
+  "scripts": {
+    "test": "node tools/test-validator.js && node tools/validate-kql.js"
+  },
+  "engines": { "node": ">=18" },
+  "devDependencies": { "@kusto/language-service-next": "12.4.1" }
+}

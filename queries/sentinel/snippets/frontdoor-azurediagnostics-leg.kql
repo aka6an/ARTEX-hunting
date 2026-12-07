@@ -1,0 +1,21 @@
+// Snippet: Azure Front Door access logs when they land in AzureDiagnostics
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AzureDiagnostics
+// Usage    : Add as another leg of the `web` union in 3A, 3B and 3C.
+// Notes    : Front Door names its columns differently from Application Gateway: clientIp_s (lower-case p),
+//            httpStatusCode_s (a string) and hostName_s. Repo A read httpStatus_d for Front Door rows, which is
+//            empty, so its 4xx counts were always zero for Front Door. Confirm the names with
+//            `AzureDiagnostics | where Category == "FrontDoorAccessLog" | getschema` before relying on it.
+// Origin   : repo A hunts 01/02 (Front Door support), corrected.
+let lookback = ago(14d);
+AzureDiagnostics
+| where TimeGenerated >= lookback
+| where Category =~ "FrontDoorAccessLog"
+| project TimeGenerated,
+          ClientIP = tostring(column_ifexists("clientIp_s", "")),
+          UA       = tostring(column_ifexists("userAgent_s", "")),
+          Method   = tostring(column_ifexists("httpMethod_s", "")),
+          Path     = tostring(column_ifexists("requestUri_s", "")),
+          Query    = "",
+          Status   = toint(column_ifexists("httpStatusCode_s", "")),
+          Site     = tostring(column_ifexists("hostName_s", ""))

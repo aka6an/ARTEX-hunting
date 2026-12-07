@@ -1,0 +1,21 @@
+// ARTEX hunt 5D: Bulk blob reads by one caller in 15 minutes
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : StorageBlobLogs
+// ATT&CK   : T1530 (Data from Cloud Storage)
+// Basis    : Reported. Microsoft (25 Nov 2026) and the FBI list "mass blob reads". Thresholds are Judgment.
+// Origin   : repo B hunt 26. The client port is stripped from CallerIpAddress so one client groups together.
+// Notes    : Bytes are response sizes, not unique data. SAS and shared-key access may carry no principal ID.
+//            Bulk reads are not necessarily exfiltration: compare with backup and export jobs.
+// Docs     : docs/runbook.md#step-5
+let lookback = ago(14d);
+let minBytes = 524288000;
+let minObjects = 500;
+StorageBlobLogs
+| where TimeGenerated >= lookback and OperationName in~ ("GetBlob", "GetBlobVersion")
+| where StatusText =~ "Success" or StatusCode startswith "2"
+| extend Object = tostring(split(Uri, "?")[0]), ClientIP = tostring(split(CallerIpAddress, ":")[0])
+| summarize Downloads = count(), Objects = dcount(Object), BytesDownloaded = sum(ResponseBodySize),
+            FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+          by ClientIP, RequesterObjectId, RequesterAppId, AccountName, AuthenticationType, Window = bin(TimeGenerated, 15m)
+| where BytesDownloaded >= minBytes or Objects >= minObjects
+| order by BytesDownloaded desc

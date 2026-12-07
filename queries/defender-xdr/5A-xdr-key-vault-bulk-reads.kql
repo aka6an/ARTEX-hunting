@@ -1,0 +1,16 @@
+// ARTEX hunt 5A-xdr: Bulk Key Vault secret reads by one identity across several vaults (Defender XDR)
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : CloudKeyVaultEvents
+// ATT&CK   : T1555.006 (Cloud Secrets Management Stores)
+// Basis    : Reported. Microsoft's ConnectWise hunt 3 (21 Oct 2026), thresholds unchanged.
+// Origin   : new in this repository (repo A listed the table as a prerequisite but had no query for it).
+// Notes    : CloudKeyVaultEvents needs Defender for Cloud integration with Defender XDR. If 0B shows no rows,
+//            use 5A or 5A-alt in Sentinel.
+// Docs     : docs/runbook.md#step-5
+CloudKeyVaultEvents
+| where Timestamp > ago(14d)
+| where ActivityName == "SecretGet" and HttpStatusCode == 200
+| summarize SecretGets = count(), VaultCount = dcount(AzureResourceId), IPs = make_set(IPAddress, 20)
+          by Window = bin(Timestamp, 15m), AccountObjectId, AccountTenantId
+| where SecretGets >= 20 and VaultCount >= 3
+| order by SecretGets desc

@@ -1,0 +1,21 @@
+// ARTEX hunt 1D: Are the ConnectWise applications abused by Storm-0940 present, and with what permissions?
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : OAuthAppInfo
+// ATT&CK   : T1199 (Trusted Relationship), T1195 (Supply Chain Compromise)
+// Basis    : Reported. Microsoft's ConnectWise hunt 1 (21 Oct 2026), unchanged apart from layout.
+// Origin   : repo B hunt 06, replaced with Microsoft's fuller version (permission-level detail).
+// Notes    : A match means exposure, not abuse. Record the tenant-specific ServicePrincipalId for 1C, 4A, 4E.
+//            Microsoft: keep the connections disabled until ConnectWise gives restoration instructions and
+//            "Do not delete enterprise applications as the first response."
+// Docs     : docs/runbook.md#step-1
+let connectWiseApps = dynamic(["506e08f9-6e9a-4da4-942b-a099a03644ae", "24205314-2b89-4e07-a2a4-579e898a5640",
+                               "0de14c77-b9b0-4137-9360-34878a929827"]);
+OAuthAppInfo
+| where OAuthAppId in (connectWiseApps)
+| mv-expand Permission = Permissions
+| extend PermissionName = tostring(Permission.PermissionName), TargetApp = tostring(Permission.TargetAppDisplayName),
+         PermissionType = tostring(Permission.PermissionType), PermissionPrivilegeLevel = tostring(Permission.PrivilegeLevel),
+         UsageStatus = tostring(Permission.UsageStatus)
+| project AppName, OAuthAppId, ServicePrincipalId, AppStatus, PrivilegeLevel, IsAdminConsented, PermissionName,
+          PermissionType, PermissionPrivilegeLevel, TargetApp, UsageStatus
+| order by AppName asc, PermissionPrivilegeLevel desc

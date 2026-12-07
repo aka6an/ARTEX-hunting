@@ -1,0 +1,44 @@
+// ARTEX hunt 1C: Storm-0940 ConnectWise campaign - affected apps and published IPs in sign-ins and Graph
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : SigninLogs, AADNonInteractiveUserSignInLogs, AADServicePrincipalSignInLogs,
+//            MicrosoftGraphActivityLogs
+// ATT&CK   : T1078.004 (Valid Accounts: Cloud Accounts), T1199 (Trusted Relationship), T1195 (Supply Chain)
+// Basis    : Reported. App IDs and IPs from Microsoft, 21 Oct 2026. 144.172.64.99 sprayed 10-14 Oct; the three
+//            144.172.64.x addresses then signed in and called Graph through stolen ConnectWise app credentials.
+//            The 187.15.x.x addresses are VPN exits that Microsoft says matter only on 15-16 Oct and only with
+//            the affected apps.
+// Origin   : repo B hunts 04, 33 and 34 merged. Repo B's 10 Oct start kept (it covers the spray).
+// Notes    : An affected app ID is exposure, not compromise. A sign-in is authentication, not data access.
+//            Microsoft: "do not limit review to the published IPs" - rows from other addresses for these apps
+//            are listed too, flagged NotPublishedIP. Microsoft's text says to inventory "four application IDs"
+//            but publishes three in its queries; add the fourth if ConnectWise or Microsoft names it to you.
+// Docs     : docs/runbook.md#step-1
+let start = datetime(2026-10-10);
+let apps = dynamic(["506e08f9-6e9a-4da4-942b-a099a03644ae", "24205314-2b89-4e07-a2a4-579e898a5640",
+                    "0de14c77-b9b0-4137-9360-34878a929827"]);
+let campaignIPs = dynamic(["144.172.64.128", "144.172.64.99", "144.172.64.60"]);
+let vpnIPs = dynamic(["187.15.88.186", "187.15.90.217", "187.15.89.186"]);
+union isfuzzy=true
+  (SigninLogs
+   | where TimeGenerated >= start and IPAddress in (campaignIPs)
+   | project TimeGenerated, Source = "SigninLogs", IPAddress, AppId, Who = UserPrincipalName,
+             Succeeded = ResultType == "0", Result = ResultType, Detail = AppDisplayName),
+  (AADNonInteractiveUserSignInLogs
+   | where TimeGenerated >= start and IPAddress in (campaignIPs)
+   | project TimeGenerated, Source = "NonInteractiveSignIn", IPAddress, AppId, Who = UserPrincipalName,
+             Succeeded = ResultType == "0", Result = ResultType, Detail = AppDisplayName),
+  (AADServicePrincipalSignInLogs
+   | where TimeGenerated >= start and (AppId in (apps) or IPAddress in (campaignIPs))
+   | project TimeGenerated, Source = "ServicePrincipalSignIn", IPAddress, AppId, Who = ServicePrincipalName,
+             Succeeded = ResultType in ("0", "Success"), Result = ResultType, Detail = ResourceDisplayName),
+  (MicrosoftGraphActivityLogs
+   | where TimeGenerated >= start and (AppId in (apps) or IPAddress in (campaignIPs))
+   | project TimeGenerated, Source = "GraphActivity", IPAddress, AppId, Who = ServicePrincipalId,
+             Succeeded = ResponseStatusCode between (200 .. 299), Result = tostring(ResponseStatusCode), Detail = strcat(RequestMethod, " ", RequestUri))
+| extend Indicator = case(
+    IPAddress in (campaignIPs), "Published Storm-0940 IP",
+    IPAddress in (vpnIPs) and TimeGenerated between (datetime(2026-10-15) .. datetime(2026-10-17)),
+        "Published VPN IP inside its 15-16 Oct window",
+    IPAddress in (vpnIPs), "Published VPN IP outside its window - low value",
+    "NotPublishedIP - affected app from another address")
+| order by TimeGenerated asc

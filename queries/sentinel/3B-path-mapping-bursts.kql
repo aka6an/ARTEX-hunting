@@ -1,0 +1,35 @@
+// ARTEX hunt 3B: Path-mapping bursts per client per minute
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : W3CIISLog, AppServiceHTTPLogs, AGWAccessLogs
+// ATT&CK   : T1595.003 (Active Scanning: Wordlist Scanning)
+// Basis    : Reported. Microsoft's request-burst hunt (25 Nov 2026): 100+ distinct paths with 50+ client errors
+//            per client IP per minute.
+// Origin   : repo C 3B (same logic as repo A hunt 02 and repo B hunt 16).
+// Notes    : Vulnerability scanners and authorised testers match this. Keep an allow list of their addresses.
+//            Fixed one-minute bins can split a burst that straddles a boundary.
+// Docs     : docs/runbook.md#step-3
+let lookback = ago(14d);
+let minDistinctPaths = 100;
+let minClientErrors = 50;
+let allowList = dynamic([]);
+let web = union isfuzzy=true
+    (W3CIISLog
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, ClientIP = cIP, UA = csUserAgent, Path = csUriStem, Status = toint(scStatus), Site = sSiteName),
+    (AppServiceHTTPLogs
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, ClientIP = CIp, UA = UserAgent, Path = CsUriStem, Status = toint(ScStatus), Site = CsHost),
+    (AGWAccessLogs
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, ClientIP = ClientIp, UA = UserAgent, Path = tostring(split(RequestUri, "?")[0]),
+               Status = toint(HttpStatus), Site = Host);
+web
+| where ClientIP !in (allowList)
+| summarize Requests = count(), DistinctPaths = dcount(Path), ClientErrors = countif(Status between (400 .. 499)),
+            ServerErrors = countif(Status >= 500), SampleUserAgent = take_any(UA)
+          by ClientIP, Site, Minute = bin(TimeGenerated, 1m)
+| where DistinctPaths >= minDistinctPaths and ClientErrors >= minClientErrors
+| summarize BurstMinutes = count(), PeakPaths = max(DistinctPaths), TotalRequests = sum(Requests),
+            FirstBurst = min(Minute), LastBurst = max(Minute), UserAgents = make_set(SampleUserAgent, 10)
+          by ClientIP, Site
+| order by PeakPaths desc

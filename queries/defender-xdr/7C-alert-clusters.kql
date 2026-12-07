@@ -1,0 +1,34 @@
+// ARTEX hunt 7C: One device or account with several different mapped alerts inside three hours
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : AlertInfo, AlertEvidence
+// ATT&CK   : Correlation across tactics
+// Basis    : Reported window, Judgment rule. The three-hour window reflects Microsoft's observation that privileged access came less than three
+//            hours after initial targeting in multiple Storm-0940 intrusions. The 2+ titles rule is Judgment.
+// Origin   : repo C 7C, same title list as 7A.
+// Notes    : Fixed three-hour bins can split a cluster in two; rerun with bin offsets if a case looks split.
+// Docs     : docs/runbook.md#step-7
+let lookback = 30d;
+let titles = dynamic(["ArtexAI", "Possible Web Server compromise", "Suspicious shell execution from PHP application",
+                      "Suspicious shell command execution", "Possible reverse shell", "Suspicious curl behavior",
+                      "Suspicious port scan", "Suspicious access of sensitive files", "Enumeration of files with sensitive data",
+                      "password spray", "Kerberoasting", "DCSync", "Multiple Service Principal Sign-ins from Single IP",
+                      "Application self-assigned Global Administrator role", "Potentially compromised OAuth application",
+                      "Suspicious Entra Graph API query", "Graph API activity from a Microsoft threat intelligence IP",
+                      "Suspicious service principal sign-in following credential addition",
+                      "Suspicious addition of application role assignments by service principal to itself",
+                      "Suspicious secret listing and query in a key vault", "Verified threat actor IP",
+                      "known threat actor IP", "nation-state threat actor infrastructure"]);
+AlertInfo
+| where Timestamp > ago(lookback)
+| where Title has_any (titles)
+| join kind=inner (
+    AlertEvidence
+    | where Timestamp > ago(lookback)
+    | extend Entity = coalesce(DeviceName, AccountUpn, tostring(Application))
+    | where isnotempty(Entity)
+    | distinct AlertId, Entity
+  ) on AlertId
+| summarize DistinctAlerts = dcount(Title), Titles = make_set(Title, 15), FirstAlert = min(Timestamp), LastAlert = max(Timestamp)
+          by Entity, Window = bin(Timestamp, 3h)
+| where DistinctAlerts >= 2
+| order by DistinctAlerts desc

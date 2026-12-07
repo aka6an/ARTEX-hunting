@@ -1,0 +1,26 @@
+// ARTEX hunt 4E: Sensitive Graph write calls tied back to the service principal sign-in that issued the token
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AADServicePrincipalSignInLogs, MicrosoftGraphActivityLogs
+// ATT&CK   : T1098.001 (Additional Cloud Credentials), T1098.003 (Additional Cloud Roles)
+// Basis    : Reported. Microsoft Learn: Graph activity logs carry SignInActivityId, which matches UniqueTokenIdentifier in
+//            sign-in logs. Microsoft (21 Oct 2026) saw application credential modifications and privilege changes
+//            made through Graph after stolen-app sign-ins.
+// Origin   : repo B hunt 29.
+// Notes    : HTTP 2xx is the request outcome, not proof of the resulting state: confirm in AuditLogs (4B).
+// Docs     : docs/runbook.md#step-4
+let lookback = ago(7d);
+let auth = AADServicePrincipalSignInLogs
+    | where TimeGenerated >= lookback and ResultType in ("0", "Success")
+    | where isnotempty(UniqueTokenIdentifier) and isnotempty(ServicePrincipalId)
+    | project Token = UniqueTokenIdentifier, ServicePrincipalId, SignInTime = TimeGenerated, SignInIP = IPAddress,
+              ServicePrincipalName, SignInUserAgent = UserAgent;
+MicrosoftGraphActivityLogs
+| where TimeGenerated >= lookback and RequestMethod in~ ("POST", "PATCH", "PUT", "DELETE")
+| where ResponseStatusCode between (200 .. 299)
+| where RequestUri has_any ("addPassword", "addKey", "appRoleAssignments", "roleAssignments", "oauth2PermissionGrants", "owners")
+| where isnotempty(SignInActivityId)
+| extend Token = SignInActivityId
+| join kind=inner auth on Token, ServicePrincipalId
+| project GraphTime = TimeGenerated, SignInTime, ServicePrincipalId, ServicePrincipalName, SignInIP, GraphIP = IPAddress,
+          RequestMethod, RequestUri, ResponseStatusCode, UserAgent, SignInUserAgent
+| order by GraphTime desc

@@ -1,0 +1,58 @@
+{
+  "_comment": "Hand-maintained additions to schemas/tables.json. tables.json is generated from Microsoft's Azure Monitor table reference and covers the Log Analytics tables most hunts use. This file adds (1) the Timestamp column that Defender XDR advanced hunting exposes on Device*/Alert* tables, and (2) tables that are not in that reference or are Defender XDR only. Each entry names its source. Column lists here are deliberately partial: they hold the columns this repository uses plus the common identifiers. A column missing from this file is reported as unknown by tools/kqlcheck.py; check the source page before adding it.",
+  "timestampOverlay": {
+    "source": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-schema-tables",
+    "column": {"Timestamp": "datetime"},
+    "appliesTo": ["DeviceProcessEvents", "DeviceFileEvents", "DeviceNetworkEvents", "DeviceEvents", "AlertInfo", "AlertEvidence"]
+  },
+  "tables": {
+    "EntraIdSpnSignInEvents": {
+      "platforms": ["defender-xdr"],
+      "source": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-entraidspnsigninevents-table ; columns used by Microsoft's own ARTEX hunt (25 Nov 2026)",
+      "columns": {"Timestamp": "datetime", "Application": "string", "ApplicationId": "string", "IsManagedIdentity": "bool", "ErrorCode": "int", "CorrelationId": "string", "ServicePrincipalName": "string", "ServicePrincipalId": "string", "ResourceDisplayName": "string", "ResourceId": "string", "ResourceTenantId": "string", "IPAddress": "string", "Country": "string", "State": "string", "City": "string", "Latitude": "string", "Longitude": "string", "RequestId": "string", "ReportId": "string", "IsConfidentialClient": "bool", "SessionId": "string", "UserAgent": "string", "UniqueTokenId": "string"}
+    },
+    "OAuthAppInfo": {
+      "platforms": ["defender-xdr"],
+      "source": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-oauthappinfo-table ; columns used by Microsoft's ConnectWise hunt (21 Oct 2026)",
+      "columns": {"Timestamp": "datetime", "OAuthAppId": "string", "AppName": "string", "AppStatus": "string", "AppOrigin": "string", "AppOwnerTenantId": "string", "ServicePrincipalId": "string", "PrivilegeLevel": "string", "Permissions": "dynamic", "ConsentedUsersCount": "long", "IsAdminConsented": "bool", "VerifiedPublisher": "dynamic", "AddedOnTime": "datetime", "LastModifiedTime": "datetime"}
+    },
+    "GraphAPIAuditEvents": {
+      "platforms": ["defender-xdr"],
+      "source": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-graphapiauditevents-table ; IpAddress spelling as used in Microsoft's ConnectWise hunt",
+      "columns": {"Timestamp": "datetime", "ApplicationId": "string", "AccountObjectId": "string", "IpAddress": "string", "RequestMethod": "string", "RequestUri": "string", "ResponseStatusCode": "long", "Scopes": "string", "ServicePrincipalId": "string", "UniqueTokenIdentifier": "string", "RequestId": "string", "ReportId": "string"}
+    },
+    "CloudKeyVaultEvents": {
+      "platforms": ["defender-xdr"],
+      "source": "Columns as used in Microsoft's ConnectWise hunt 3 (21 Oct 2026). Verify in the portal schema reference before use.",
+      "columns": {"Timestamp": "datetime", "ActivityName": "string", "HttpStatusCode": "long", "AzureResourceId": "string", "IPAddress": "string", "AccountObjectId": "string", "AccountTenantId": "string", "ReportId": "string"}
+    },
+    "CloudAppEvents": {"platforms": ["defender-xdr"], "source": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-cloudappevents-table (partial)", "columns": {"Timestamp": "datetime", "ActionType": "string", "Application": "string", "ApplicationId": "long", "AccountObjectId": "string", "IPAddress": "string", "UserAgent": "string", "ReportId": "string"}},
+    "DeviceInfo": {"platforms": ["defender-xdr"], "source": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-deviceinfo-table (partial)", "columns": {"Timestamp": "datetime", "DeviceId": "string", "DeviceName": "string", "OSPlatform": "string", "OnboardingStatus": "string", "ReportId": "long"}},
+    "DeviceLogonEvents": {"platforms": ["defender-xdr"], "source": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-devicelogonevents-table (partial)", "columns": {"Timestamp": "datetime", "DeviceId": "string", "DeviceName": "string", "ActionType": "string", "AccountName": "string", "RemoteIP": "string", "ReportId": "long"}},
+    "AGWFirewallLogs": {
+      "platforms": ["sentinel"],
+      "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/agwfirewalllogs (partial)",
+      "columns": {"TimeGenerated": "datetime", "ClientIp": "string", "ClientPort": "int", "RequestUri": "string", "RuleSetType": "string", "RuleSetVersion": "string", "RuleId": "string", "RuleGroup": "string", "Message": "string", "Action": "string", "Hostname": "string", "TransactionId": "string", "PolicyId": "string", "InstanceId": "string", "OperationName": "string", "_ResourceId": "string", "TenantId": "string", "Type": "string"}
+    },
+    "StorageBlobLogs": {
+      "platforms": ["sentinel"],
+      "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/storagebloblogs (partial). CallerIpAddress includes the client port.",
+      "columns": {"TimeGenerated": "datetime", "AccountName": "string", "OperationName": "string", "AuthenticationType": "string", "StatusCode": "string", "StatusText": "string", "Uri": "string", "CallerIpAddress": "string", "CorrelationId": "string", "RequesterObjectId": "string", "RequesterAppId": "string", "RequesterUpn": "string", "RequesterTenantId": "string", "UserAgentHeader": "string", "ObjectKey": "string", "RequestBodySize": "long", "ResponseBodySize": "long", "Category": "string", "_ResourceId": "string", "TenantId": "string", "Type": "string"}
+    },
+    "OfficeActivity": {
+      "platforms": ["sentinel"],
+      "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/officeactivity (partial)",
+      "columns": {"TimeGenerated": "datetime", "Operation": "string", "OfficeWorkload": "string", "RecordType": "string", "UserId": "string", "UserType": "string", "ClientIP": "string", "OfficeObjectId": "string", "SourceFileName": "string", "Site_Url": "string", "UserAgent": "string", "ResultStatus": "string", "TenantId": "string", "Type": "string"}
+    },
+    "AADManagedIdentitySignInLogs": {
+      "platforms": ["sentinel"],
+      "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aadmanagedidentitysigninlogs (partial)",
+      "columns": {"TimeGenerated": "datetime", "AppId": "string", "ServicePrincipalId": "string", "ServicePrincipalName": "string", "ResultType": "string", "ResultSignature": "string", "ResultDescription": "string", "ResourceDisplayName": "string", "CorrelationId": "string", "UniqueTokenIdentifier": "string", "Id": "string", "OperationName": "string", "TenantId": "string", "Type": "string"}
+    },
+    "SecurityAlert": {
+      "platforms": ["sentinel"],
+      "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/securityalert (partial)",
+      "columns": {"TimeGenerated": "datetime", "AlertName": "string", "AlertSeverity": "string", "ProviderName": "string", "ProductName": "string", "Entities": "string", "ExtendedProperties": "string", "CompromisedEntity": "string", "SystemAlertId": "string", "Tactics": "string", "Techniques": "string", "Status": "string", "Description": "string", "TenantId": "string", "Type": "string"}
+    }
+  }
+}

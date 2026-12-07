@@ -1,0 +1,881 @@
+{
+ "_comment": "One entry per hunt and detection. tests/test_repository.py checks that every .kql file is listed, every entry has a file, and IDs are unique. tools/build_arm_template.py turns Sentinel hunts, Sentinel-portable Defender XDR hunts and Sentinel detections into deploy/artex-sentinel-content.json.",
+ "hunts": [
+  {
+   "id": "0B",
+   "step": 0,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/0B-xdr-telemetry.kql",
+   "title": "ARTEX 0B - Which Defender XDR tables the hunts need returned data in the last 24 hours",
+   "tactics": [],
+   "techniques": [],
+   "basis": "Reported",
+   "origin": "repo B hunt 02, table list aligned to the hunts in this repository.",
+   "sentinelPortable": false
+  },
+  {
+   "id": "1D",
+   "step": 1,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/1D-connectwise-app-inventory.kql",
+   "title": "ARTEX 1D - Are the ConnectWise applications abused by Storm-0940 present, and with what permissions?",
+   "tactics": [
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1199",
+    "T1195"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 06, replaced with Microsoft's fuller version (permission-level detail).",
+   "sentinelPortable": false
+  },
+  {
+   "id": "1E",
+   "step": 1,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/1E-published-ip-endpoint-sweep.kql",
+   "title": "ARTEX 1E - Device connections to infrastructure Microsoft and the FBI published for ARTEX campaigns",
+   "tactics": [
+    "CommandAndControl"
+   ],
+   "techniques": [
+    "T1071",
+    "T1105"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 03, extended with the Storm-3358 indicators. Full list with dates: intel/iocs.csv.",
+   "sentinelPortable": true
+  },
+  {
+   "id": "4A-xdr",
+   "step": 4,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/4A-xdr-service-principal-sweep.kql",
+   "title": "ARTEX 4A-xdr - One IP trying several service principals in an hour, or sending ARTEX user agents",
+   "tactics": [
+    "CredentialAccess",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1110",
+    "T1078"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 4A-xdr and repo B hunt 35, aligned to Microsoft's query (SucceededFor, user agent clause).",
+   "sentinelPortable": false
+  },
+  {
+   "id": "5A-xdr",
+   "step": 5,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/5A-xdr-key-vault-bulk-reads.kql",
+   "title": "ARTEX 5A-xdr - Bulk Key Vault secret reads by one identity across several vaults (Defender XDR)",
+   "tactics": [
+    "CredentialAccess"
+   ],
+   "techniques": [
+    "T1555"
+   ],
+   "basis": "Reported",
+   "origin": "new in this repository (repo A listed the table as a prerequisite but had no query for it).",
+   "sentinelPortable": false
+  },
+  {
+   "id": "6A",
+   "step": 6,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/6A-web-process-shell-bursts.kql",
+   "title": "ARTEX 6A - Web or application server process spawning shells and download tools in bursts",
+   "tactics": [
+    "Persistence",
+    "Execution",
+    "CommandAndControl"
+   ],
+   "techniques": [
+    "T1505",
+    "T1059",
+    "T1105"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 6A (= repo A 07 part A and repo B 19). Repo A's version did not compile (see docs/review.md).",
+   "sentinelPortable": true
+  },
+  {
+   "id": "6B",
+   "step": 6,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/6B-script-files-in-web-folders.kql",
+   "title": "ARTEX 6B - Script files written into web folders by web or database processes",
+   "tactics": [
+    "Persistence"
+   ],
+   "techniques": [
+    "T1505"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 6B (= repo A 07 part B and repo B 20).",
+   "sentinelPortable": true
+  },
+  {
+   "id": "6C",
+   "step": 6,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/6C-secret-file-reads.kql",
+   "title": "ARTEX 6C - Several kinds of secret file referenced on one device within 10 minutes",
+   "tactics": [
+    "CredentialAccess"
+   ],
+   "techniques": [
+    "T1552",
+    "T1003"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 6C (regex extraction, so \".env\" does not need term matching; repo A 08 used has/has_any",
+   "sentinelPortable": true
+  },
+  {
+   "id": "6D",
+   "step": 6,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/defender-xdr/6D-callback-services.kql",
+   "title": "ARTEX 6D - Servers calling webhook and geolocation callback services",
+   "tactics": [
+    "CommandAndControl"
+   ],
+   "techniques": [
+    "T1102",
+    "T1105"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 6D (ATT&CK mapping changed from T1567.004 to Microsoft's T1102.002).",
+   "sentinelPortable": true
+  },
+  {
+   "id": "6E",
+   "step": 6,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/6E-artex-named-artifacts.kql",
+   "title": "ARTEX 6E - ARTEX-named files, folders, command markers and accounts",
+   "tactics": [
+    "Persistence",
+    "DefenseEvasion"
+   ],
+   "techniques": [
+    "T1136",
+    "T1036",
+    "T1574"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 6E.",
+   "sentinelPortable": true
+  },
+  {
+   "id": "6F",
+   "step": 6,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P2",
+   "file": "queries/defender-xdr/6F-bracketed-paste-leak.kql",
+   "title": "ARTEX 6F - Terminal bracketed-paste bytes leaking into command lines on servers",
+   "tactics": [
+    "Execution"
+   ],
+   "techniques": [
+    "T1059"
+   ],
+   "basis": "Reported",
+   "origin": "repo A hunt 07 (signal kept; rewritten with contains, because has/has_any match whole terms and",
+   "sentinelPortable": true
+  },
+  {
+   "id": "6G",
+   "step": 6,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/defender-xdr/6G-shell-to-network-correlation.kql",
+   "title": "ARTEX 6G - Shell started by a web process that then connects to a public address within 30 minutes",
+   "tactics": [
+    "Persistence",
+    "CommandAndControl"
+   ],
+   "techniques": [
+    "T1505",
+    "T1105",
+    "T1071"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 23 (process instance joined on DeviceId + ProcessId + ProcessCreationTime).",
+   "sentinelPortable": false
+  },
+  {
+   "id": "7A",
+   "step": 7,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/7A-mapped-alert-sweep.kql",
+   "title": "ARTEX 7A - Defender alerts that Microsoft maps to ARTEX-style activity, with their entities",
+   "tactics": [
+    "CredentialAccess",
+    "Persistence"
+   ],
+   "techniques": [
+    "T1558",
+    "T1003",
+    "T1110",
+    "T1505"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 7A with the title list extended from Microsoft's lists (repo B hunt 05 used title fragments).",
+   "sentinelPortable": false
+  },
+  {
+   "id": "7B",
+   "step": 7,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/defender-xdr/7B-artex-antivirus-detection.kql",
+   "title": "ARTEX 7B - The ARTEX-specific Defender Antivirus behaviour detection",
+   "tactics": [
+    "Execution"
+   ],
+   "techniques": [
+    "T1059"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 7B.",
+   "sentinelPortable": true
+  },
+  {
+   "id": "7C",
+   "step": 7,
+   "platform": "defender-xdr",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/defender-xdr/7C-alert-clusters.kql",
+   "title": "ARTEX 7C - One device or account with several different mapped alerts inside three hours",
+   "tactics": [],
+   "techniques": [],
+   "basis": "Reported",
+   "origin": "repo C 7C, same title list as 7A.",
+   "sentinelPortable": false
+  },
+  {
+   "id": "0A",
+   "step": 0,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/0A-log-coverage.kql",
+   "title": "ARTEX 0A - Log coverage check - which tables the hunts need are present, stale or missing",
+   "tactics": [],
+   "techniques": [],
+   "basis": "Reported",
+   "origin": "repo C hunt 0 (Usage-based), table list extended with repo B's data-access tables."
+  },
+  {
+   "id": "1A",
+   "step": 1,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/1A-default-user-agents.kql",
+   "title": "ARTEX 1A - ARTEX user agents across sign-in, Graph and web logs",
+   "tactics": [
+    "Reconnaissance",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1595",
+    "T1078"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 1A. Confidence tiers kept; Go-http-client/1.1 deliberately excluded (generic Go default)."
+  },
+  {
+   "id": "1B",
+   "step": 1,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/1B-suspect-ip-pivot.kql",
+   "title": "ARTEX 1B - Everything a suspect IP touched across identity, Graph and Azure control plane",
+   "tactics": [
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1078"
+   ],
+   "basis": "Judgment",
+   "origin": "repo C 1B."
+  },
+  {
+   "id": "1C",
+   "step": 1,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/1C-storm0940-connectwise-sweep.kql",
+   "title": "ARTEX 1C - Storm-0940 ConnectWise campaign - affected apps and published IPs in sign-ins and Graph",
+   "tactics": [
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1078",
+    "T1199",
+    "T1195"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunts 04, 33 and 34 merged. Repo B's 10 Oct start kept (it covers the spray)."
+  },
+  {
+   "id": "2A",
+   "step": 2,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/2A-password-spray-rhythm.kql",
+   "title": "ARTEX 2A - Password spray at a machine rhythm, per source IP per day",
+   "tactics": [
+    "CredentialAccess"
+   ],
+   "techniques": [
+    "T1110"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 2A (lockouts already counted); lookback made relative; repo B hunt 15 counted only 50126."
+  },
+  {
+   "id": "2B",
+   "step": 2,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/2B-sprayer-ip-successes.kql",
+   "title": "ARTEX 2B - Accounts that authenticated - or proved the password - from an IP that sprayed the tenant",
+   "tactics": [
+    "CredentialAccess",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1110",
+    "T1078"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 2B, plus repo B hunt 15's check that the successful account was one of the sprayed ones."
+  },
+  {
+   "id": "2C",
+   "step": 2,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/2C-distributed-spray-spikes.kql",
+   "title": "ARTEX 2C - Tenant-wide failure spikes regardless of source IP (distributed spray)",
+   "tactics": [
+    "CredentialAccess"
+   ],
+   "techniques": [
+    "T1110"
+   ],
+   "basis": "Judgment",
+   "origin": "repo C 2C."
+  },
+  {
+   "id": "3A",
+   "step": 3,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/3A-web-request-markers.kql",
+   "title": "ARTEX 3A - ARTEX request markers and page-reader behaviour in web logs",
+   "tactics": [
+    "Reconnaissance",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1594",
+    "T1595",
+    "T1190"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 3A, plus repo A hunt 01's \"zero static asset\" norma pattern (re-implemented)."
+  },
+  {
+   "id": "3B",
+   "step": 3,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/3B-path-mapping-bursts.kql",
+   "title": "ARTEX 3B - Path-mapping bursts per client per minute",
+   "tactics": [
+    "Reconnaissance"
+   ],
+   "techniques": [
+    "T1595"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 3B (same logic as repo A hunt 02 and repo B hunt 16)."
+  },
+  {
+   "id": "3C",
+   "step": 3,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/3C-suspect-client-timeline.kql",
+   "title": "ARTEX 3C - Hourly timeline of what a suspect client did to each site",
+   "tactics": [
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1190"
+   ],
+   "basis": "Judgment",
+   "origin": "repo C 3C."
+  },
+  {
+   "id": "3D",
+   "step": 3,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P2",
+   "file": "queries/sentinel/3D-waf-rule-bursts.kql",
+   "title": "ARTEX 3D - One client triggering many different WAF rules in five minutes",
+   "tactics": [
+    "Reconnaissance",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1595",
+    "T1190"
+   ],
+   "basis": "Judgment",
+   "origin": "repo B hunt 17."
+  },
+  {
+   "id": "4A",
+   "step": 4,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/4A-service-principal-sweep.kql",
+   "title": "ARTEX 4A - One IP trying several service principals in an hour, or sending ARTEX user agents",
+   "tactics": [
+    "CredentialAccess",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1110",
+    "T1078"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 4A, with Microsoft's user-agent clause added and repo B's normalisation of ResultType."
+  },
+  {
+   "id": "4B",
+   "step": 4,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/4B-credential-plus-role-change.kql",
+   "title": "ARTEX 4B - Same actor adds an app credential and grants a role or permission within an hour",
+   "tactics": [
+    "Persistence",
+    "PrivilegeEscalation"
+   ],
+   "techniques": [
+    "T1098"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 4B (activity names checked against Microsoft's audit activity reference). ActorIP now also"
+  },
+  {
+   "id": "4C",
+   "step": 4,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/4C-graph-denial-bursts.kql",
+   "title": "ARTEX 4C - Microsoft Graph enumeration bursts with many denials across many resource types",
+   "tactics": [
+    "Discovery"
+   ],
+   "techniques": [
+    "T1087",
+    "T1069"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 4C (repo B hunt 13 is the success-side variant: 100 requests, 5 resource types, 5 min)."
+  },
+  {
+   "id": "4D",
+   "step": 4,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/4D-new-service-principal-ip.kql",
+   "title": "ARTEX 4D - A service principal signing in successfully from an address it has not used in 30 days",
+   "tactics": [
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1078"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 08."
+  },
+  {
+   "id": "4E",
+   "step": 4,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/4E-token-to-graph-changes.kql",
+   "title": "ARTEX 4E - Sensitive Graph write calls tied back to the service principal sign-in that issued the token",
+   "tactics": [
+    "Persistence",
+    "PrivilegeEscalation"
+   ],
+   "techniques": [
+    "T1098"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 29."
+  },
+  {
+   "id": "4F",
+   "step": 4,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/4F-multi-stage-actor-ip.kql",
+   "title": "ARTEX 4F - Sign-in, Graph discovery or change, and directory change by the same principal and IP in 30 minutes",
+   "tactics": [
+    "InitialAccess",
+    "Discovery",
+    "Persistence"
+   ],
+   "techniques": [
+    "T1078",
+    "T1087",
+    "T1098"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 30 (same actor AND IP, to avoid joining unrelated principals behind one NAT)."
+  },
+  {
+   "id": "4G",
+   "step": 4,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/4G-consent-and-app-role-grants.kql",
+   "title": "ARTEX 4G - All OAuth consent, delegated grant and app role grant events, including GUID-only records",
+   "tactics": [
+    "Persistence",
+    "PrivilegeEscalation",
+    "CredentialAccess"
+   ],
+   "techniques": [
+    "T1098",
+    "T1528"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 11. Broad review query, deliberately not filtered on permission display names: some"
+  },
+  {
+   "id": "5A-alt",
+   "step": 5,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/5A-alt-key-vault-bulk-reads-azkvauditlogs.kql",
+   "title": "ARTEX 5A-alt - Bulk Key Vault secret reads (resource-specific AZKVAuditLogs table)",
+   "tactics": [
+    "CredentialAccess"
+   ],
+   "techniques": [
+    "T1555"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 5A-alt; success filter added; repo B hunt 24 (all secret/key/certificate reads) folded in"
+  },
+  {
+   "id": "5A",
+   "step": 5,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P0",
+   "file": "queries/sentinel/5A-key-vault-bulk-reads-azurediagnostics.kql",
+   "title": "ARTEX 5A - Bulk Key Vault secret reads by one identity across several vaults (AzureDiagnostics mode)",
+   "tactics": [
+    "CredentialAccess"
+   ],
+   "techniques": [
+    "T1555"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 5A; success filter added (Microsoft counts HTTP 200 only); list-then-get flag from repo A 06."
+  },
+  {
+   "id": "5B",
+   "step": 5,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/5B-arm-capability-probing.kql",
+   "title": "ARTEX 5B - Azure Resource Manager capability probing (deployment validation sweeps, failure bursts)",
+   "tactics": [
+    "Discovery"
+   ],
+   "techniques": [
+    "T1580",
+    "T1526"
+   ],
+   "basis": "Reported",
+   "origin": "repo C 5B."
+  },
+  {
+   "id": "5C",
+   "step": 5,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P1",
+   "file": "queries/sentinel/5C-sensitive-arm-operations.kql",
+   "title": "ARTEX 5C - Sensitive Azure control-plane actions (role writes, key listing, run command)",
+   "tactics": [
+    "PrivilegeEscalation",
+    "CredentialAccess",
+    "Execution"
+   ],
+   "techniques": [
+    "T1098",
+    "T1552",
+    "T1651"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 25. Review query - expect administrative noise."
+  },
+  {
+   "id": "5D",
+   "step": 5,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P2",
+   "file": "queries/sentinel/5D-blob-bulk-downloads.kql",
+   "title": "ARTEX 5D - Bulk blob reads by one caller in 15 minutes",
+   "tactics": [
+    "Collection"
+   ],
+   "techniques": [
+    "T1530"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 26. The client port is stripped from CallerIpAddress so one client groups together."
+  },
+  {
+   "id": "5E",
+   "step": 5,
+   "platform": "sentinel",
+   "kind": "hunt",
+   "priority": "P2",
+   "file": "queries/sentinel/5E-m365-bulk-downloads.kql",
+   "title": "ARTEX 5E - Bulk SharePoint and OneDrive downloads by one identity in 15 minutes",
+   "tactics": [
+    "Collection"
+   ],
+   "techniques": [
+    "T1213",
+    "T1530"
+   ],
+   "basis": "Reported",
+   "origin": "repo B hunt 27."
+  }
+ ],
+ "detections": [
+  {
+   "id": "D1",
+   "platform": "sentinel",
+   "file": "detections/sentinel/D1-spray-then-success.kql",
+   "name": "ARTEX D1 - Successful sign-in from an IP that sprayed the tenant",
+   "description": "An account signed in successfully from a source IP that produced 200+ failed sign-ins against 20+ users in the last day. Treat the account as compromised: revoke sessions, reset the password and review what the session did. Derived from hunts 2A and 2B.",
+   "severity": "High",
+   "queryFrequency": "PT15M",
+   "queryPeriod": "P1D",
+   "tactics": [
+    "CredentialAccess",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1110",
+    "T1078"
+   ],
+   "entityMappings": [
+    {
+     "entityType": "Account",
+     "fieldMappings": [
+      {
+       "identifier": "FullName",
+       "columnName": "UserPrincipalName"
+      }
+     ]
+    },
+    {
+     "entityType": "IP",
+     "fieldMappings": [
+      {
+       "identifier": "Address",
+       "columnName": "IPAddress"
+      }
+     ]
+    }
+   ],
+   "kind": "detection"
+  },
+  {
+   "id": "D2",
+   "platform": "sentinel",
+   "file": "detections/sentinel/D2-artex-web-markers.kql",
+   "name": "ARTEX D2 - ARTEX request marker against a web application",
+   "description": "A client sent a high-confidence ARTEX request artifact to one of your web applications: a default ARTEX user agent, the canary 404 path, the malformed OAuth callback probe or an unsigned JWT. Check the authorised testing schedule, then review what the client did next with hunt 3C. Derived from hunt 3A.",
+   "severity": "Medium",
+   "queryFrequency": "PT15M",
+   "queryPeriod": "PT1H",
+   "tactics": [
+    "Reconnaissance",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1595",
+    "T1190"
+   ],
+   "entityMappings": [
+    {
+     "entityType": "IP",
+     "fieldMappings": [
+      {
+       "identifier": "Address",
+       "columnName": "ClientIP"
+      }
+     ]
+    }
+   ],
+   "kind": "detection"
+  },
+  {
+   "id": "D3",
+   "platform": "sentinel",
+   "file": "detections/sentinel/D3-service-principal-secret-worked.kql",
+   "name": "ARTEX D3 - Service principal sign-in succeeded after failures across several apps",
+   "description": "One IP attempted three or more service principals, failed at least once and then succeeded. A client secret was probably guessed or stolen. Rotate the credentials of every service principal in SucceededAs and review its sign-ins. Derived from hunt 4A.",
+   "severity": "High",
+   "queryFrequency": "PT1H",
+   "queryPeriod": "PT2H",
+   "tactics": [
+    "CredentialAccess",
+    "InitialAccess"
+   ],
+   "techniques": [
+    "T1110",
+    "T1078"
+   ],
+   "entityMappings": [
+    {
+     "entityType": "IP",
+     "fieldMappings": [
+      {
+       "identifier": "Address",
+       "columnName": "IPAddress"
+      }
+     ]
+    }
+   ],
+   "kind": "detection"
+  },
+  {
+   "id": "D4",
+   "platform": "sentinel",
+   "file": "detections/sentinel/D4-app-credential-and-privileged-role.kql",
+   "name": "ARTEX D4 - App credential added and privileged or self-assigned role granted",
+   "description": "The same actor added an application credential and, within 60 minutes, granted Global Administrator or changed the application's own access. Add your provisioning automation to allowedActors in the query before enabling. Derived from hunt 4B.",
+   "severity": "High",
+   "queryFrequency": "PT5M",
+   "queryPeriod": "PT2H",
+   "tactics": [
+    "Persistence",
+    "PrivilegeEscalation"
+   ],
+   "techniques": [
+    "T1098"
+   ],
+   "entityMappings": [
+    {
+     "entityType": "Account",
+     "fieldMappings": [
+      {
+       "identifier": "FullName",
+       "columnName": "Actor"
+      }
+     ]
+    },
+    {
+     "entityType": "IP",
+     "fieldMappings": [
+      {
+       "identifier": "Address",
+       "columnName": "ActorIP"
+      }
+     ]
+    }
+   ],
+   "kind": "detection"
+  },
+  {
+   "id": "D5",
+   "platform": "defender-xdr",
+   "file": "detections/defender-xdr/D5-web-process-shell-burst.kql",
+   "name": "ARTEX D5 - Web server process spawning shells in a burst",
+   "description": "A web or application server process started 10 or more distinct shell or download commands within five minutes. Derived from hunt 6A.",
+   "severity": "High",
+   "frequency": "Every hour",
+   "impactedEntity": "DeviceId",
+   "kind": "detection"
+  },
+  {
+   "id": "D6",
+   "platform": "defender-xdr",
+   "file": "detections/defender-xdr/D6-script-written-to-web-folder.kql",
+   "name": "ARTEX D6 - Script file written into a web folder",
+   "description": "A database process wrote a script file, a web process wrote three or more in ten minutes, or a script with a short numbered name appeared. Derived from hunt 6B.",
+   "severity": "High",
+   "frequency": "Every hour",
+   "impactedEntity": "DeviceId",
+   "kind": "detection"
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+// ARTEX hunt 2B: Accounts that authenticated - or proved the password - from an IP that sprayed the tenant
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : SigninLogs, AADNonInteractiveUserSignInLogs
+// ATT&CK   : T1110.003 (Password Spraying), T1078.004 (Valid Accounts: Cloud Accounts)
+// Basis    : Reported pattern (spray followed by a successful sign-in). Outcome grouping is Judgment.
+// Origin   : repo C 2B, plus repo B hunt 15's check that the successful account was one of the sprayed ones.
+// Notes    : SUCCESS = treat the account as compromised until proven otherwise.
+//            "Valid password, stopped by MFA or CA" = the actor knows the password. Reset it.
+//            WasSprayed = false means another user shares the address (office NAT, VPN): lower priority.
+// Result codes: 50074/50076 MFA required | 50079/50072 MFA registration | 50158 external challenge |
+//               53003 blocked by Conditional Access
+// Docs     : docs/runbook.md#step-2
+let lookback = ago(14d);
+let minAttempts = 200;
+let minUsers = 20;
+let failCodes = dynamic(["50126", "50053", "50034", "50057"]);
+let validPwdCodes = dynamic(["50074", "50076", "50079", "50072", "50158", "53003"]);
+let signins = union isfuzzy=true
+    (SigninLogs
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, IPAddress, UserPrincipalName = tolower(UserPrincipalName), ResultType, AppDisplayName, UserAgent),
+    (AADNonInteractiveUserSignInLogs
+     | where TimeGenerated >= lookback
+     | project TimeGenerated, IPAddress, UserPrincipalName = tolower(UserPrincipalName), ResultType, AppDisplayName, UserAgent);
+let sprayIPs = signins
+    | where ResultType in (failCodes)
+    | summarize Fails = count(), Users = dcount(UserPrincipalName), Sprayed = make_set(UserPrincipalName, 10000),
+                SprayStart = min(TimeGenerated) by IPAddress
+    | where Fails >= minAttempts and Users >= minUsers;
+signins
+| where ResultType == "0" or ResultType in (validPwdCodes)
+| join kind=inner sprayIPs on IPAddress
+| extend Outcome = iff(ResultType == "0", "SUCCESS", "Valid password, stopped by MFA or CA"),
+         WasSprayed = set_has_element(Sprayed, UserPrincipalName)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Events = count(),
+            Apps = make_set(AppDisplayName, 10), ResultCodes = make_set(ResultType), UserAgents = make_set(UserAgent, 5),
+            SprayStart = min(SprayStart), SprayFails = max(Fails)
+          by Outcome, WasSprayed, UserPrincipalName, IPAddress
+| order by Outcome asc, WasSprayed desc, FirstSeen asc

@@ -1,0 +1,24 @@
+// ARTEX hunt 6F: Terminal bracketed-paste bytes leaking into command lines on servers
+// Platform : Microsoft Defender XDR advanced hunting (Sentinel: replace Timestamp with TimeGenerated)
+// Tables   : DeviceProcessEvents
+// ATT&CK   : T1059 (Command and Scripting Interpreter)
+// Basis    : Reported, single source. ThreatDefence's source-code review lists "bracketed-paste bytes in shell
+//            input" among the signals of ARTEX's interactive shell tool: multi-line input wrapped in ESC[200~ ...
+//            ESC[201~ reaches a non-PTY shell literally. Not confirmed by Microsoft.
+// Origin   : repo A hunt 07 (signal kept; rewritten with contains, because has/has_any match whole terms and
+//            "[200~" is not a term).
+// Notes    : Terminal emulators and some admin tools can leak the same bytes when pasting into a raw shell:
+//            treat as context, and prioritise rows whose parent is a web or database process.
+// Docs     : docs/runbook.md#step-6
+let lookback = 30d;
+let webOrDb = dynamic(["w3wp.exe", "httpd", "apache2", "nginx", "lighttpd", "java", "node", "php-fpm", "php-cgi.exe",
+                       "mysqld", "mariadbd", "postgres", "sqlservr.exe"]);
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| where ProcessCommandLine contains "[200~" or ProcessCommandLine contains "[201~"
+     or InitiatingProcessCommandLine contains "[200~"
+| extend FromWebOrDb = InitiatingProcessFileName in~ (webOrDb) or InitiatingProcessParentFileName in~ (webOrDb)
+| summarize Events = count(), Commands = make_set(ProcessCommandLine, 15), Parents = make_set(InitiatingProcessFileName, 5),
+            FirstSeen = min(Timestamp), LastSeen = max(Timestamp), FromWebOrDb = max(toint(FromWebOrDb))
+          by DeviceId, DeviceName, AccountName
+| order by FromWebOrDb desc, Events desc

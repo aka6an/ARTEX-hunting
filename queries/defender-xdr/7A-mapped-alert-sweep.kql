@@ -1,0 +1,36 @@
+// ARTEX hunt 7A: Defender alerts that Microsoft maps to ARTEX-style activity, with their entities
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : AlertInfo, AlertEvidence
+// ATT&CK   : T1558.003 (Kerberoasting), T1003.006 (DCSync), T1110.003 (Password Spraying), T1505.003 (Web Shell)
+// Basis    : Reported. Alert titles are taken from Microsoft's ARTEX (25 Nov 2026) and ConnectWise (21 Oct 2026)
+//            detection lists. Microsoft: these alerts "can be triggered by unrelated threat activity".
+// Judgment : Partial-title keywords; add or remove families to suit your licensing.
+// Origin   : repo C 7A with the title list extended from Microsoft's lists (repo B hunt 05 used title fragments).
+// Notes    : The Active Directory stage (Kerberoasting, DCSync, AD password spray) surfaces here through
+//            Defender for Identity. This repository has no raw domain-controller event hunts.
+// Docs     : docs/runbook.md#step-7
+let lookback = 30d;
+let titles = dynamic(["ArtexAI", "Possible Web Server compromise", "Suspicious shell execution from PHP application",
+                      "Suspicious shell command execution", "Possible reverse shell", "Suspicious curl behavior",
+                      "Suspicious port scan", "Suspicious access of sensitive files", "Enumeration of files with sensitive data",
+                      "password spray", "Kerberoasting", "DCSync", "Multiple Service Principal Sign-ins from Single IP",
+                      "Application self-assigned Global Administrator role", "Potentially compromised OAuth application",
+                      "Suspicious Entra Graph API query", "Graph API activity from a Microsoft threat intelligence IP",
+                      "Suspicious service principal sign-in following credential addition",
+                      "Suspicious addition of application role assignments by service principal to itself",
+                      "Suspicious secret listing and query in a key vault", "Verified threat actor IP",
+                      "known threat actor IP", "nation-state threat actor infrastructure"]);
+AlertInfo
+| where Timestamp > ago(lookback)
+| where Title has_any (titles)
+| join kind=leftouter (
+    AlertEvidence
+    | where Timestamp > ago(lookback)
+    | summarize Devices = make_set_if(DeviceName, isnotempty(DeviceName), 10),
+                Accounts = make_set_if(AccountUpn, isnotempty(AccountUpn), 10),
+                IPs = make_set_if(RemoteIP, isnotempty(RemoteIP), 10),
+                Apps = make_set_if(Application, isnotempty(Application), 10)
+              by AlertId
+  ) on AlertId
+| project Timestamp, Title, Severity, ServiceSource, DetectionSource, Devices, Accounts, IPs, Apps, AlertId
+| order by Timestamp asc

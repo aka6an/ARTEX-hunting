@@ -1,0 +1,16 @@
+{
+  "_comment": "Scores behind docs/review.md and images/09-repository-scorecard.png. Reviewer judgment against the rubric in docs/review.md.",
+  "criteria": [
+    {"key": "accuracy", "name": "Factual accuracy", "weight": 25},
+    {"key": "queries", "name": "Query correctness", "weight": 25},
+    {"key": "coverage", "name": "Hunt coverage", "weight": 15},
+    {"key": "operations", "name": "Operational guidance", "weight": 15},
+    {"key": "tooling", "name": "Scripts and tooling", "weight": 10},
+    {"key": "docs", "name": "Docs and visuals", "weight": 10}
+  ],
+  "repos": [
+    {"label": "A: artex-detection-and-hunting", "scores": {"accuracy": 11, "queries": 13, "coverage": 9, "operations": 9, "tooling": 3, "docs": 7}},
+    {"label": "B: ARTEX-Detection-and-Hunting-GitHub", "scores": {"accuracy": 21, "queries": 19, "coverage": 13, "operations": 14, "tooling": 7, "docs": 6}},
+    {"label": "C: artex-kql-hunting", "scores": {"accuracy": 22, "queries": 22, "coverage": 11, "operations": 13, "tooling": 9, "docs": 9}}
+  ]
+}

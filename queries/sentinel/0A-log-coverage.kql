@@ -1,0 +1,43 @@
+// ARTEX hunt 0A: Log coverage check - which tables the hunts need are present, stale or missing
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : Usage
+// ATT&CK   : none (prerequisite)
+// Basis    : Reported. Microsoft: "An empty result from a hunting query isn't proof that no access occurred if
+//            the underlying logs aren't collected." (25 Nov 2026)
+// Origin   : repo C hunt 0 (Usage-based), table list extended with repo B's data-access tables.
+// Notes    : Usage.Quantity is in MB and Usage is kept for about 90 days. A table that is present here can still
+//            be missing for one resource: confirm each diagnostic setting, not just the table.
+// Docs     : docs/runbook.md#step-0
+let needed = datatable(DataType:string, NeededFor:string)[
+    "SigninLogs", "2A 2B 2C 1A D1",
+    "AADNonInteractiveUserSignInLogs", "2A 2B 2C D1",
+    "AADServicePrincipalSignInLogs", "1C 4A 4D 4E 4F D3",
+    "AuditLogs", "4B 4F 4G D4",
+    "MicrosoftGraphActivityLogs", "1A 1C 4C 4E 4F",
+    "W3CIISLog", "1A 3A 3B 3C D2",
+    "AppServiceHTTPLogs", "1A 3A 3B 3C D2",
+    "AGWAccessLogs", "1A 3A 3B 3C D2",
+    "AGWFirewallLogs", "3D",
+    "AzureDiagnostics", "5A and snippets",
+    "AZKVAuditLogs", "5A-alt",
+    "AzureActivity", "1B 5B 5C",
+    "StorageBlobLogs", "5D",
+    "OfficeActivity", "5E",
+    "DeviceProcessEvents", "6A 6C 6E (Sentinel copies)",
+    "DeviceFileEvents", "6B 6E (Sentinel copies)",
+    "DeviceNetworkEvents", "6D (Sentinel copies)",
+    "DeviceEvents", "6E 7B (Sentinel copies)"
+];
+needed
+| join kind=leftouter (
+    Usage
+    | where TimeGenerated > ago(90d)
+    | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+                GB = round(sum(Quantity) / 1024, 2) by DataType
+  ) on DataType
+| extend Status = case(
+    isnull(LastSeen), "MISSING - blind spot",
+    LastSeen < ago(2d), "STALE - check connector",
+    "OK")
+| project DataType, Status, NeededFor, FirstSeen, LastSeen, GB
+| order by Status asc, DataType asc

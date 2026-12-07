@@ -1,0 +1,33 @@
+// ARTEX hunt 1E: Device connections to infrastructure Microsoft and the FBI published for ARTEX campaigns
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : DeviceNetworkEvents
+// ATT&CK   : T1071.001 (Web Protocols), T1105 (Ingress Tool Transfer)
+// Basis    : Reported. Storm-0940 addresses (Microsoft 21 Oct 2026); Storm-3358 WISP C2, ARTEX servers and C2
+//            (Microsoft 6 Nov 2026, repeated in FBI FLASH-20261113-001). Microsoft's own Sentinel IOC query
+//            contains "178.15.54.129"; its IOC table and the FBI give 178.16.54.129, which is used here.
+// Origin   : repo B hunt 03, extended with the Storm-3358 indicators. Full list with dates: intel/iocs.csv.
+// Notes    : The FBI advises vetting indicators before blocking: hosting addresses are reassigned. Defender XDR
+//            keeps 30 days; use the Sentinel copy of DeviceNetworkEvents for older activity.
+// Docs     : docs/runbook.md#step-1
+let iocs = datatable(IP:string, Context:string)[
+    "144.172.64.128", "Storm-0940 ConnectWise sign-ins and Graph",
+    "144.172.64.99", "Storm-0940 password spray and ConnectWise sign-ins",
+    "144.172.64.60", "Storm-0940 ConnectWise sign-ins and Graph",
+    "199.19.95.66", "Storm-3358 WISP C2",
+    "199.19.95.67", "Storm-3358 WISP C2",
+    "199.19.95.68", "Storm-3358 WISP C2",
+    "91.92.240.238", "Storm-3358 ARTEX server",
+    "85.11.168.45", "Storm-3358 ARTEX server",
+    "178.16.54.129", "Storm-3358 ARTEX server",
+    "31.77.229.35", "Storm-3358 ARTEX server",
+    "85.11.167.52", "Storm-3358 C2 server"
+];
+let iocList = toscalar(iocs | summarize make_list(IP));
+DeviceNetworkEvents
+| where Timestamp >= ago(30d)
+| where RemoteIP in (iocList) or LocalIP in (iocList)
+| extend IP = iff(RemoteIP in (iocList), RemoteIP, LocalIP)
+| lookup kind=leftouter iocs on IP
+| project Timestamp, DeviceId, DeviceName, ActionType, LocalIP, RemoteIP, RemotePort, RemoteUrl, Context,
+          InitiatingProcessFileName, InitiatingProcessCommandLine, ReportId
+| order by Timestamp desc

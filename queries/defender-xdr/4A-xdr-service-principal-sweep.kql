@@ -1,0 +1,26 @@
+// ARTEX hunt 4A-xdr: One IP trying several service principals in an hour, or sending ARTEX user agents
+// Platform : Microsoft Defender XDR advanced hunting
+// Tables   : EntraIdSpnSignInEvents (requires Microsoft Entra ID P2)
+// ATT&CK   : T1110 (Brute Force), T1078.004 (Valid Accounts: Cloud Accounts)
+// Basis    : Reported. Microsoft's ARTEX hunt on this table (25 Nov 2026), with thresholds unchanged.
+// Origin   : repo C 4A-xdr and repo B hunt 35, aligned to Microsoft's query (SucceededFor, user agent clause).
+// Notes    : Microsoft's version also requires a success; this one keeps attempts-only rows as Medium.
+//            ErrorCode is an integer here (0 = success). Managed identities are excluded: no secret to guess.
+// Docs     : docs/runbook.md#step-4
+let lookback = 30d;
+let minServicePrincipals = 3;
+EntraIdSpnSignInEvents
+| where Timestamp > ago(lookback)
+| where IsManagedIdentity == false
+| summarize ServicePrincipals = dcount(ServicePrincipalId), SucceededFor = dcountif(ServicePrincipalId, ErrorCode == 0),
+            FailedSignIns = countif(ErrorCode != 0), InvalidOrExpiredSecret = countif(ErrorCode in (7000215, 7000222)),
+            ArtexUserAgent = countif(UserAgent has_any ("artex", "norma")),
+            Applications = make_set(ServicePrincipalName, 20), SucceededAs = make_set_if(ServicePrincipalName, ErrorCode == 0, 20),
+            Resources = make_set(ResourceDisplayName, 20), UserAgents = make_set(UserAgent, 10),
+            FirstSeen = min(Timestamp), LastSeen = max(Timestamp)
+          by IPAddress, Hour = bin(Timestamp, 1h)
+| where (ServicePrincipals >= minServicePrincipals and FailedSignIns >= 1) or ArtexUserAgent > 0
+| extend Priority = case(ArtexUserAgent > 0, "HIGH - ARTEX user agent",
+                         SucceededFor > 0, "HIGH - a credential worked after failures",
+                         "Medium - attempts only")
+| order by Priority asc, ServicePrincipals desc

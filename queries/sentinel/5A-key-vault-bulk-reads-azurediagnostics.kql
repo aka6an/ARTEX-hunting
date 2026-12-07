@@ -1,0 +1,29 @@
+// ARTEX hunt 5A: Bulk Key Vault secret reads by one identity across several vaults (AzureDiagnostics mode)
+// Platform : Microsoft Sentinel (Log Analytics)
+// Tables   : AzureDiagnostics
+// ATT&CK   : T1555.006 (Credentials from Password Stores: Cloud Secrets Management Stores)
+// Basis    : Reported. Thresholds (20 SecretGet across 3+ vaults in 15 minutes) are the ones Microsoft uses in its
+//            ConnectWise hunt (21 Oct 2026) and ThreatDefence repeats. Microsoft saw "secrets at scale across
+//            multiple Azure Key Vaults" and an agent going "from searching GitHub for client secrets to taking data
+//            from Azure Key Vault in five minutes".
+// Origin   : repo C 5A; success filter added (Microsoft counts HTTP 200 only); list-then-get flag from repo A 06.
+// Notes    : VaultGet is a management read and returns no secret value, so it is not counted (repo A).
+//            Few vaults? Set minVaults to 1 and raise minSecretReads.
+// Docs     : docs/runbook.md#step-5
+let lookback = ago(14d);
+let minSecretReads = 20;
+let minVaults = 3;
+AzureDiagnostics
+| where TimeGenerated >= lookback
+| where ResourceProvider == "MICROSOFT.KEYVAULT" and OperationName in ("SecretGet", "SecretList")
+| extend Status = toint(column_ifexists("httpStatusCode_d", real(null))),
+         CallerApp = tostring(column_ifexists("identity_claim_appid_g", "")),
+         CallerObjectId = tostring(column_ifexists("identity_claim_http_schemas_microsoft_com_identity_claims_objectidentifier_g", ""))
+| summarize SecretReads = countif(OperationName == "SecretGet" and Status == 200),
+            DeniedReads = countif(OperationName == "SecretGet" and Status in (401, 403)),
+            SecretLists = countif(OperationName == "SecretList"),
+            Vaults = dcountif(Resource, OperationName == "SecretGet"), VaultNames = make_set(Resource, 20)
+          by CallerIPAddress, CallerApp, CallerObjectId, Window = bin(TimeGenerated, 15m)
+| where SecretReads >= minSecretReads and Vaults >= minVaults
+| extend ListThenGet = SecretLists > 0
+| order by SecretReads desc
